@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>CorePass Authenticator Demo</title>
+  </head>
+  <body>
+    <h1>CorePass Authenticator Demo</h1>
+    <p>Scan the QR code with the CorePass app to sign in.</p>
+    <img id="qrcode" alt="CorePass Login QR" />
+    <pre id="output"></pre>
+    <script>
+      (async () => {
+        const output = document.getElementById("output");
+        const img = document.getElementById("qrcode");
+
+        try {
+          const sessionRes = await fetch("/auth/corepass/session", { method: "POST" });
+          if (!sessionRes.ok) throw new Error("Could not create session");
+          const { sessionId, loginUri } = await sessionRes.json();
+
+          const qrApi = "https://api.qrserver.com/v1/create-qr-code/";
+          const params = new URLSearchParams({ size: "256x256", data: loginUri });
+          img.src = `${qrApi}?${params.toString()}`;
+
+          async function poll() {
+            const res = await fetch(`/auth/corepass/session/${sessionId}`);
+            if (!res.ok) {
+              output.textContent = "Session not found.";
+              return;
+            }
+            const data = await res.json();
+            if (data.status === "authenticated") {
+              output.textContent = "Signed in. Redirecting …";
+              window.location.href = "/success.html";
+              return;
+            }
+            setTimeout(poll, 2000);
+          }
+          poll();
+        } catch (err) {
+          output.textContent = "Error: " + (err && err.message);
+        }
+      })();
+    </script>
+  </body>
+</html>
